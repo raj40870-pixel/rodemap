@@ -1,9 +1,8 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import ReactMarkdown from 'react-markdown'
-import jsPDF from 'jspdf'
 import {
   GraduationCap,
   Target,
@@ -15,7 +14,6 @@ import {
   Loader2,
   AlertCircle,
   RotateCcw,
-  Download,
   Copy,
   Check,
 } from 'lucide-react'
@@ -61,10 +59,8 @@ export default function Home() {
   })
   const [roadmap, setRoadmap] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
-  const [isDownloading, setIsDownloading] = useState(false)
   const [isCopied, setIsCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const roadmapRef = useRef<HTMLDivElement>(null)
 
   const handleGenerateRoadmap = async () => {
     // Validate that at least one meaningful field is filled
@@ -113,229 +109,6 @@ export default function Home() {
         title: 'Error',
         description: 'Failed to copy text.',
       })
-    }
-  }
-
-  const handleDownloadPDF = async () => {
-    if (!roadmap) return
-    setIsDownloading(true)
-    try {
-      const pdf = new jsPDF('p', 'mm', 'a4')
-      const pageWidth = pdf.internal.pageSize.getWidth()
-      const pageHeight = pdf.internal.pageSize.getHeight()
-      const margin = 20
-      const contentWidth = pageWidth - margin * 2
-      let y = margin
-      let pageNum = 1
-
-      // ── helpers ──────────────────────────────────────────────────
-      const stripMd = (s: string) =>
-        s.replace(/\*\*(.*?)\*\*/g, '$1').replace(/\*(.*?)\*/g, '$1').replace(/`(.*?)`/g, '$1')
-
-      const drawFooter = () => {
-        pdf.setFont('helvetica', 'normal')
-        pdf.setFontSize(8)
-        pdf.setTextColor(180, 180, 180)
-        pdf.text('Career Roadmap  •  AI Generated', margin, pageHeight - 8)
-        pdf.text(`Page ${pageNum}`, pageWidth - margin, pageHeight - 8, { align: 'right' })
-        pdf.setDrawColor(230, 230, 230)
-        pdf.setLineWidth(0.2)
-        pdf.line(margin, pageHeight - 12, pageWidth - margin, pageHeight - 12)
-      }
-
-      const newPage = () => {
-        drawFooter()
-        pdf.addPage()
-        pageNum++
-        y = margin
-      }
-
-      const checkPage = (needed: number) => {
-        if (y + needed > pageHeight - 18) newPage()
-      }
-
-      // ── Cover banner ─────────────────────────────────────────────
-      pdf.setFillColor(236, 72, 153)
-      pdf.rect(0, 0, pageWidth, 36, 'F')
-      pdf.setFillColor(190, 24, 93)
-      pdf.rect(0, 26, pageWidth, 10, 'F')
-
-      // icon circle
-      pdf.setFillColor(255, 255, 255)
-      pdf.circle(margin + 6, 14, 6, 'F')
-      pdf.setFont('helvetica', 'bold')
-      pdf.setFontSize(8)
-      pdf.setTextColor(236, 72, 153)
-      pdf.text('CR', margin + 6, 15.5, { align: 'center' })
-
-      // title
-      pdf.setFont('helvetica', 'bold')
-      pdf.setFontSize(20)
-      pdf.setTextColor(255, 255, 255)
-      pdf.text('Career Roadmap', margin + 16, 16)
-
-      // date
-      pdf.setFont('helvetica', 'normal')
-      pdf.setFontSize(8.5)
-      pdf.setTextColor(255, 210, 230)
-      pdf.text(
-        `Generated  ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}`,
-        margin + 16, 23
-      )
-
-      // tagline strip
-      pdf.setFont('helvetica', 'italic')
-      pdf.setFontSize(8)
-      pdf.setTextColor(255, 240, 248)
-      pdf.text('Powered by AI  •  Personalized for You', margin + 16, 31)
-
-      y = 48   // content starts below banner
-
-      // ── Parse markdown ───────────────────────────────────────────
-      const lines = roadmap.split('\n')
-
-      for (let i = 0; i < lines.length; i++) {
-        const raw = lines[i]
-        const trimmed = raw.trim()
-
-        if (!trimmed) { y += 3; continue }
-
-        // ── H1
-        if (/^# [^#]/.test(trimmed)) {
-          checkPage(16)
-          const text = stripMd(trimmed.replace(/^# /, ''))
-          pdf.setFillColor(236, 72, 153)
-          pdf.rect(margin, y - 4.5, 3, 11, 'F')
-          pdf.setFont('helvetica', 'bold')
-          pdf.setFontSize(14)
-          pdf.setTextColor(25, 25, 25)
-          const wrapped = pdf.splitTextToSize(text, contentWidth - 7)
-          pdf.text(wrapped, margin + 6, y)
-          y += wrapped.length * 7.5 + 3
-          pdf.setDrawColor(236, 72, 153)
-          pdf.setLineWidth(0.35)
-          pdf.line(margin, y - 1, pageWidth - margin, y - 1)
-          pdf.setLineWidth(0.2)
-          y += 4
-          continue
-        }
-
-        // ── H2
-        if (/^## [^#]/.test(trimmed)) {
-          checkPage(13)
-          const text = stripMd(trimmed.replace(/^## /, ''))
-          pdf.setFillColor(249, 168, 212)
-          pdf.rect(margin, y - 3.5, 2.5, 9, 'F')
-          pdf.setFont('helvetica', 'bold')
-          pdf.setFontSize(12)
-          pdf.setTextColor(131, 24, 67)
-          const wrapped = pdf.splitTextToSize(text, contentWidth - 7)
-          pdf.text(wrapped, margin + 6, y)
-          y += wrapped.length * 6.5 + 2
-          pdf.setDrawColor(249, 168, 212)
-          pdf.setLineWidth(0.25)
-          pdf.line(margin + 6, y - 1, pageWidth - margin, y - 1)
-          pdf.setLineWidth(0.2)
-          y += 3
-          continue
-        }
-
-        // ── H3
-        if (/^### /.test(trimmed)) {
-          checkPage(10)
-          const text = stripMd(trimmed.replace(/^### /, ''))
-          pdf.setFont('helvetica', 'bold')
-          pdf.setFontSize(10.5)
-          pdf.setTextColor(157, 23, 77)
-          const wrapped = pdf.splitTextToSize(text, contentWidth - 4)
-          pdf.text(wrapped, margin + 2, y)
-          y += wrapped.length * 6 + 2
-          continue
-        }
-
-        // ── HR
-        if (/^[-*_]{3,}$/.test(trimmed)) {
-          checkPage(8)
-          pdf.setDrawColor(215, 215, 215)
-          pdf.setLineWidth(0.3)
-          pdf.line(margin, y, pageWidth - margin, y)
-          pdf.setLineWidth(0.2)
-          y += 6
-          continue
-        }
-
-        // ── Blockquote
-        if (trimmed.startsWith('> ')) {
-          const text = stripMd(trimmed.slice(2))
-          const wrapped = pdf.splitTextToSize(text, contentWidth - 12)
-          checkPage(wrapped.length * 5.5 + 8)
-          const boxH = wrapped.length * 5.5 + 6
-          pdf.setFillColor(253, 242, 248)
-          pdf.rect(margin, y - 4, contentWidth, boxH, 'F')
-          pdf.setFillColor(236, 72, 153)
-          pdf.rect(margin, y - 4, 2.5, boxH, 'F')
-          pdf.setFont('helvetica', 'italic')
-          pdf.setFontSize(9.5)
-          pdf.setTextColor(107, 23, 65)
-          pdf.text(wrapped, margin + 6, y)
-          y += boxH + 3
-          continue
-        }
-
-        // ── Unordered list
-        if (/^[-*+]\s/.test(trimmed)) {
-          const depth = Math.min(Math.floor((raw.match(/^(\s*)/)?.[1].length ?? 0) / 2), 3)
-          const indentX = margin + 5 + depth * 5
-          const bulletW = contentWidth - 6 - depth * 5
-          const text = stripMd(trimmed.replace(/^[-*+]\s/, ''))
-          const wrapped = pdf.splitTextToSize(text, bulletW - 4)
-          checkPage(wrapped.length * 5.5 + 2)
-          pdf.setFillColor(236, 72, 153)
-          pdf.circle(indentX - 1, y - 1.5, depth === 0 ? 1.2 : 0.8, 'F')
-          pdf.setFont('helvetica', 'normal')
-          pdf.setFontSize(10)
-          pdf.setTextColor(45, 45, 45)
-          pdf.text(wrapped, indentX + 2, y)
-          y += wrapped.length * 5.5 + 1.5
-          continue
-        }
-
-        // ── Ordered list
-        if (/^\d+\.\s/.test(trimmed)) {
-          const num = trimmed.match(/^(\d+)/)?.[1] ?? ''
-          const text = stripMd(trimmed.replace(/^\d+\.\s/, ''))
-          const wrapped = pdf.splitTextToSize(text, contentWidth - 12)
-          checkPage(wrapped.length * 5.5 + 2)
-          pdf.setFont('helvetica', 'bold')
-          pdf.setFontSize(10)
-          pdf.setTextColor(219, 39, 119)
-          pdf.text(`${num}.`, margin + 2, y)
-          pdf.setFont('helvetica', 'normal')
-          pdf.setTextColor(45, 45, 45)
-          pdf.text(wrapped, margin + 11, y)
-          y += wrapped.length * 5.5 + 1.5
-          continue
-        }
-
-        // ── Paragraph
-        const text = stripMd(trimmed)
-        const wrapped = pdf.splitTextToSize(text, contentWidth)
-        checkPage(wrapped.length * 5.5 + 3)
-        pdf.setFont('helvetica', 'normal')
-        pdf.setFontSize(10)
-        pdf.setTextColor(55, 55, 55)
-        pdf.text(wrapped, margin, y)
-        y += wrapped.length * 5.5 + 3
-      }
-
-      drawFooter()
-      pdf.save(`Career_Roadmap_${new Date().getTime()}.pdf`)
-      toast({ title: 'Success', description: 'PDF downloaded successfully!' })
-    } catch (err) {
-      console.error('PDF Error:', err)
-      toast({ variant: 'destructive', title: 'Error', description: 'Failed to generate PDF. Please try again.' })
-    } finally {
-      setIsDownloading(false)
     }
   }
 
@@ -524,33 +297,15 @@ export default function Home() {
                 Your Personalized Roadmap
               </CardTitle>
               {roadmap && !isLoading && (
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleCopyText}
-                    className="h-9 px-3 gap-2 cursor-pointer border-pink-100 hover:bg-pink-50 hover:text-pink-600"
-                  >
-                    {isCopied ? <Check className="size-4" /> : <Copy className="size-4" />}
-                    <span className="hidden sm:inline">{isCopied ? 'Copied' : 'Copy'}</span>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleDownloadPDF}
-                    disabled={isDownloading}
-                    className="h-9 px-3 gap-2 cursor-pointer border-pink-100 hover:bg-pink-50 hover:text-pink-600"
-                  >
-                    {isDownloading ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : (
-                      <Download className="size-4" />
-                    )}
-                    <span className="hidden sm:inline">
-                      {isDownloading ? 'Downloading...' : 'PDF'}
-                    </span>
-                  </Button>
-                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleCopyText}
+                  className="h-9 px-3 gap-2 cursor-pointer border-pink-100 hover:bg-pink-50 hover:text-pink-600"
+                >
+                  {isCopied ? <Check className="size-4" /> : <Copy className="size-4" />}
+                  <span className="hidden sm:inline">{isCopied ? 'Copied' : 'Copy'}</span>
+                </Button>
               )}
             </CardHeader>
             <CardContent>
