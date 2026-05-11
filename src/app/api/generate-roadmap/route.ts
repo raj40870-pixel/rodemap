@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import ZAI from 'z-ai-web-dev-sdk'
+import { GoogleGenerativeAI } from '@google/generative-ai'
 import { db } from '@/lib/db'
+
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '')
 
 type ExperienceLevel = 'Beginner' | 'Intermediate' | 'Advanced'
 
@@ -66,24 +68,19 @@ export async function POST(request: NextRequest) {
 
 Generate a comprehensive, actionable career roadmap tailored to my specific situation.`
 
-    // Call LLM to generate the roadmap
-    const zai = await ZAI.create()
+    // Call Gemini to generate the roadmap
+    if (!process.env.GEMINI_API_KEY) {
+      console.error('GEMINI_API_KEY is not defined')
+      return NextResponse.json(
+        { success: false, error: 'AI configuration error. Please check server logs.' },
+        { status: 500 }
+      )
+    }
 
-    const completion = await zai.chat.completions.create({
-      messages: [
-        {
-          role: 'assistant',
-          content: SYSTEM_PROMPT,
-        },
-        {
-          role: 'user',
-          content: userMessage,
-        },
-      ],
-      thinking: { type: 'disabled' },
-    })
+    const model = genAI.getGenerativeModel({ model: 'models/gemini-flash-latest' })
 
-    const roadmapContent = completion.choices[0]?.message?.content
+    const result = await model.generateContent(`${SYSTEM_PROMPT}\n\n${userMessage}`)
+    const roadmapContent = result.response.text()
 
     if (!roadmapContent) {
       return NextResponse.json(
